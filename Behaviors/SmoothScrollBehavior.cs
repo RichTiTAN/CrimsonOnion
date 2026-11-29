@@ -21,6 +21,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using System;
+using System.Collections.Generic;
 
 namespace CrimsonOnion.Behaviors
 {
@@ -32,10 +34,27 @@ namespace CrimsonOnion.Behaviors
         public static bool GetIsEnabled(AvaloniaObject element) => element.GetValue(IsEnabledProperty);
         public static void SetIsEnabled(AvaloniaObject element, bool value) => element.SetValue(IsEnabledProperty, value);
 
+        public static readonly AttachedProperty<double> StepProperty =
+            AvaloniaProperty.RegisterAttached<ScrollViewer, double>("Step", typeof(SmoothScrollBehavior), 170.0);
+
+        public static double GetStep(AvaloniaObject element) => element.GetValue(StepProperty);
+        public static void SetStep(AvaloniaObject element, double value) => element.SetValue(StepProperty, value);
+
+        public static void Cancel(ScrollViewer scroller)
+        {
+            _activeStates.RemoveAll(s => s.Scroller == scroller);
+            if (_activeStates.Count == 0) _animTimer?.Stop();
+        }
+
+        private sealed class ScrollState
+        {
+            public ScrollViewer Scroller = null!;
+            public double TargetOffset;
+            public double Velocity;
+        }
+
+        private static readonly List<ScrollState> _activeStates = new();
         private static DispatcherTimer? _animTimer;
-        private static double _targetOffset = 0;
-        private static ScrollViewer? _currentScroller;
-        private static double _scrollVelocity = 0;
 
         static SmoothScrollBehavior()
         {
@@ -51,6 +70,8 @@ namespace CrimsonOnion.Behaviors
             else
             {
                 scroller.RemoveHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged);
+                _activeStates.RemoveAll(s => s.Scroller == scroller);
+                if (_activeStates.Count == 0) _animTimer?.Stop();
             }
         }
 
@@ -60,7 +81,6 @@ namespace CrimsonOnion.Behaviors
             {
                 if (e.Handled || e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.KeyModifiers.HasFlag(KeyModifiers.Control))
                     return;
-
                 var visual = e.Source as Avalonia.Visual;
                 ScrollViewer? targetScroller = null;
                 while (visual != null)
@@ -78,41 +98,31 @@ namespace CrimsonOnion.Behaviors
                     }
                     visual = visual.GetVisualParent();
                 }
-
                 if (targetScroller != null && targetScroller != scroller)
                     return;
-
                 if (targetScroller != scroller)
                     return;
-
-                if (_currentScroller != scroller || (_animTimer != null && !_animTimer.IsEnabled))
+                var state = _activeStates.FirstOrDefault(s => s.Scroller == scroller);
+                if (state == null)
                 {
-                    _currentScroller = scroller;
-                    _targetOffset = scroller.Offset.Y;
-                    _scrollVelocity = 0;
+                    state = new ScrollState { Scroller = scroller, TargetOffset = scroller.Offset.Y };
+                    _activeStates.Add(state);
                 }
-
-                if (Math.Sign(e.Delta.Y) != Math.Sign(_scrollVelocity))
+                if (Math.Sign(e.Delta.Y) != Math.Sign(state.Velocity))
                 {
-                    _scrollVelocity = 0;
+                    state.Velocity = 0;
                 }
-
-                double scrollAmount = 180; 
-                _scrollVelocity += e.Delta.Y * scrollAmount;
-
-                _targetOffset = _currentScroller.Offset.Y - _scrollVelocity;
-
+                double scrollAmount = GetStep(scroller);
+                state.Velocity += e.Delta.Y * scrollAmount;
+                state.TargetOffset = scroller.Offset.Y - state.Velocity;
                 double maxOffset = scroller.Extent.Height - scroller.Viewport.Height;
-                _targetOffset = Math.Max(0, Math.Min(_targetOffset, maxOffset));
-
+                state.TargetOffset = Math.Max(0, Math.Min(state.TargetOffset, maxOffset));
                 e.Handled = true;
-
                 if (_animTimer == null)
                 {
                     _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) }; 
                     _animTimer.Tick += AnimTimer_Tick;
                 }
-
                 if (!_animTimer.IsEnabled)
                     _animTimer.Start();
             }
@@ -120,28 +130,28 @@ namespace CrimsonOnion.Behaviors
 
         private static void AnimTimer_Tick(object? sender, EventArgs e)
         {
-            if (_currentScroller == null)
+            bool anyActive = false;
+            for (int i = _activeStates.Count - 1; i >= 0; i--)
             {
+                var state = _activeStates[i];
+                var scroller = state.Scroller;
+                double currentOffset = scroller.Offset.Y;
+                double diff = state.TargetOffset - currentOffset;
+                state.Velocity *= 0.82;
+                if (Math.Abs(diff) < 1.0 && Math.Abs(state.Velocity) < 1.0)
+                {
+                    scroller.Offset = new Vector(scroller.Offset.X, state.TargetOffset);
+                    _activeStates.RemoveAt(i);
+                }
+                else
+                {
+                    double easeAmount = diff * 0.252;
+                    scroller.Offset = new Vector(scroller.Offset.X, currentOffset + easeAmount);
+                    anyActive = true;
+                }
+            }
+            if (!anyActive)
                 _animTimer?.Stop();
-                return;
-            }
-
-            double currentOffset = _currentScroller.Offset.Y;
-            double diff = _targetOffset - currentOffset;
-
-            _scrollVelocity *= 0.82; 
-
-            if (Math.Abs(diff) < 1.0 && Math.Abs(_scrollVelocity) < 1.0)
-            {
-                _currentScroller.Offset = new Vector(_currentScroller.Offset.X, _targetOffset);
-                _animTimer?.Stop();
-            }
-            else
-            {
-                double easeAmount = diff * 0.28; 
-                _currentScroller.Offset = new Vector(_currentScroller.Offset.X, currentOffset + easeAmount);
-            }
         }
     }
 }
-

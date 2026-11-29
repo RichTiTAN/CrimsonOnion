@@ -1,0 +1,68 @@
+<!--
+  CrimsonOnion - A GUI client that runs multiple Tor instances and load-balances them.
+  Copyright (C) 2026 RichTiTAN
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dialogs="clr-namespace:CrimsonOnion.Dialogs"
+        x:Class="CrimsonOnion.Dialogs.ConjureDoorDialog"
+        x:DataType="dialogs:ConjureDoorDialog"
+        Width="470" SizeToContent="Height"
+        CanResize="False" CanMinimize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E" Foreground="White"
+        FontFamily="Segoe UI, Tahoma, sans-serif"
+        KeyDown="Dialog_KeyDown">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="25">
+
+        <TextBlock x:Name="lblConjureTitle" Grid.Row="0" FontWeight="Bold" FontSize="15"
+                   Margin="0,0,0,10" Foreground="#FF4500" TextWrapping="Wrap"/>
+
+        <TextBlock x:Name="lblConjureReason" Grid.Row="1" FontSize="12" Foreground="#A0AEC0"
+                   Margin="0,0,0,10" TextWrapping="Wrap" LineHeight="19"/>
+
+        <TextBlock x:Name="lblConjureEnabled" Grid.Row="2" FontSize="12" FontWeight="Bold" Foreground="#E2E8F0"
+                   Margin="0,0,0,10" TextWrapping="Wrap" LineHeight="19"/>
+
+        <TextBlock x:Name="lblConjureAsk" Grid.Row="3" FontSize="12" Foreground="#8B949E"
+                   Margin="0,0,0,18" TextWrapping="Wrap" LineHeight="19"/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="btnConjureTurnOff" Click="TurnOff_Click"
+                    Background="#3A3F44" Foreground="#E2E8F0" FontWeight="Bold" Padding="20,6"
+                    FontSize="11" Cursor="Hand" CornerRadius="4">
+                <Button.Styles>
+                    <Style Selector="Button:pointerover /template/ ContentPresenter">
+                        <Setter Property="Background" Value="#2AFFFFFF"/>
+                        <Setter Property="TextBlock.Foreground" Value="#FFFFFF"/>
+                    </Style>
+                </Button.Styles>
+            </Button>
+            <Button x:Name="btnConjureCancel" Click="Cancel_Click"
+                    Background="#2D3748" Foreground="#A0AEC0" Padding="20,6"
+                    FontSize="11" Cursor="Hand" CornerRadius="4">
+                <Button.Styles>
+                    <Style Selector="Button:pointerover /template/ ContentPresenter">
+                        <Setter Property="Background" Value="#2AFFFFFF"/>
+                        <Setter Property="TextBlock.Foreground" Value="#FFFFFF"/>
+                    </Style>
+                </Button.Styles>
+            </Button>
+        </StackPanel>
+
+    </Grid>
+</Window>

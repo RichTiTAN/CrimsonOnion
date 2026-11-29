@@ -68,6 +68,9 @@ namespace CrimsonOnion.Models
         public string OutboundProxyPass { get; set; } = "";
         public bool EnableOutboundAuth { get; set; } = false;
 
+        public bool EnableDpiBypass { get; set; } = false;
+        public string DpiBypassPreset { get; set; } = "balanced";
+
         public bool EnableAdapterBinding { get; set; } = false;
         public string SelectedAdapterName { get; set; } = "";
         public string SelectedAdapterIp { get; set; } = "";

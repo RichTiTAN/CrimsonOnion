@@ -188,6 +188,10 @@ namespace CrimsonOnion.Localization
             new(LocalizeTarget.Button, "btnLbAddAdapter",           () => AppStrings.AddAdapter),
             new(LocalizeTarget.Button, "btnLbScanAdapters",         () => AppStrings.ScanAllAdapters),
 
+            new(LocalizeTarget.Text, "lblDpiBypassTitle",           () => AppStrings.DpiBypass),
+            new(LocalizeTarget.ToolTip, "lblDpiBypassTitle",        () => AppStrings.TtDpiBypass),
+            new(LocalizeTarget.Text, "lblDpiPreset",                () => AppStrings.DpiPreset),
+
             new(LocalizeTarget.Text, "lblDnsSettingTitle",          () => AppStrings.DnsSettings),
             new(LocalizeTarget.ToolTip, "lblDnsSettingTitle",       () => AppStrings.TtDnsSettings),
 
