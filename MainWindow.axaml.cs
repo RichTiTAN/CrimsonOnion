@@ -1,4 +1,4 @@
-﻿/*
+/*
  * CrimsonOnion - A GUI client that runs multiple Tor instances and load-balances them.
  * Copyright (C) 2026 RichTiTAN
  *
@@ -281,7 +281,8 @@ public partial class MainWindow : Window
             StartGeoPing,
             StartLogsTimers,
             StopLogsTimers,
-            () => _logTailer.Reset());
+            () => _logTailer.Reset(),
+            AskConjureDoorAsync);
 
         ucSidebar?.Initialize(this);
 
@@ -300,6 +301,10 @@ public partial class MainWindow : Window
         CrimsonOnion.Services.SimpleLogger.EnableLogging = _cfg.DebugMode;
         CrimsonOnion.Services.SimpleLogger.Log($"[Startup] CrimsonOnion v{Services.UpdateService.AppVersion} — Bridge={_cfg.LastBridge}, Config={_cfg.LastConfig}, Mode={_cfg.LastXrayMode}");
         _themes.ApplyTheme(_cfg.ThemeColor);
+
+        long swept = Services.StaleFiles.Sweep(_cfg.BaseDir);
+        if (swept > 0)
+            SimpleLogger.Log($"[Startup] Removed {swept / (1024 * 1024)} MB of files older builds left behind.");
 
         if (int.TryParse(_cfg.LastCount, out int cnt)) _activeTorEngines = cnt;
         _pollMode = _cfg.LastXrayMode ?? XraySupervisor.ProxyMode;
@@ -518,7 +523,33 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Bridge_Click(object? sender, RoutedEventArgs e) => _bridges.SelectBridge(sender as Button);
+    private async void Bridge_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button clicked
+            && Views.BridgePresets.IsConjureButton(clicked.Name)
+            && ConjureDoor.Blocks(_cfg))
+        {
+            if (!await AskConjureDoorAsync())
+            {
+                _bridges.UpdateBridgeUI();
+                return;
+            }
+        }
+
+        _bridges.SelectBridge(sender as Button);
+    }
+
+    private async Task<bool> AskConjureDoorAsync()
+    {
+        var dialog = new CrimsonOnion.Dialogs.ConjureDoorDialog(ConjureDoor.EnabledKeys(_cfg));
+        if (!await dialog.ShowDialog<bool>(this)) return false;
+
+        ConjureDoor.Clear(_cfg);
+        ApplyLoadedSettings();
+        RequestConfigSave();
+        ShowToast(AppStrings.ToastConjureDoorTurnedOff);
+        return true;
+    }
 
     private void AdvancedBridgeMode_Click(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -572,93 +603,10 @@ public partial class MainWindow : Window
 
         _isInitializingSettings = true;
 
-        var btnBootTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnBootTog");
-        if (btnBootTog != null) btnBootTog.IsChecked = _cfg.LaunchOnBoot;
-
-        var btnAutoTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnAutoTog");
-        if (btnAutoTog != null) btnAutoTog.IsChecked = _cfg.AutoStart;
-
-        var btnStartMinTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnStartMinTog");
-        if (btnStartMinTog != null) btnStartMinTog.IsChecked = _cfg.StartMinimized;
-
-        var btnTrayTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnTrayTog");
-        if (btnTrayTog != null) btnTrayTog.IsChecked = _cfg.MinimizeToTray;
-
-        var togDnsSettings = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togDnsSettings");
-        if (togDnsSettings != null) togDnsSettings.IsChecked = _cfg.EnableUpstreamDoh;
-
-        var cmbDohUrl = this.FindControl<global::Avalonia.Controls.ComboBox>("cmbDohUrl");
-        if (cmbDohUrl != null) cmbDohUrl.Text = _cfg.UpstreamDohUrl;
-
-        var togSysDns = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togSysDns");
-        if (togSysDns != null) togSysDns.IsChecked = _cfg.EnableSystemDns;
-
-        var txtSysDnsPrimary = this.FindControl<global::Avalonia.Controls.TextBox>("txtSysDnsPrimary");
-        if (txtSysDnsPrimary != null) txtSysDnsPrimary.Text = _cfg.SystemDnsPrimary;
-
-        var txtSysDnsSecondary = this.FindControl<global::Avalonia.Controls.TextBox>("txtSysDnsSecondary");
-        if (txtSysDnsSecondary != null) txtSysDnsSecondary.Text = _cfg.SystemDnsSecondary;
-
-        var btnAdBlockTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnAdBlockTog");
-        if (btnAdBlockTog != null) btnAdBlockTog.IsChecked = _cfg.EnableAdBlock;
-
-        var btnLanTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnLanTog");
-        if (btnLanTog != null) btnLanTog.IsChecked = _cfg.AllowLanConnections;
-
-        var togLanAuth = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togLanAuth");
-        if (togLanAuth != null) togLanAuth.IsChecked = _cfg.EnableLanAuth;
-
-        var btnDebugTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("btnDebugTog");
-        if (btnDebugTog != null) btnDebugTog.IsChecked = _cfg.DebugMode;
-
-        var togOutboundProxy = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togOutboundProxy");
-        if (togOutboundProxy != null) togOutboundProxy.IsChecked = _cfg.EnableOutboundProxy;
-
-        var togXrayExitNode = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togXrayExitNode");
-        if (togXrayExitNode != null) togXrayExitNode.IsChecked = _cfg.EnableV2rayChain;
-
-        var togDirectUDP = ucSplitTunnel?.FindControl<global::Avalonia.Controls.ToggleSwitch>("togDirectUDP")
-                        ?? this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togDirectUDP");
+        var togDirectUDP = ucSplitTunnel?.FindControl<global::Avalonia.Controls.ToggleSwitch>("togDirectUDP");
         if (togDirectUDP != null) togDirectUDP.IsChecked = _cfg.EnableDirectUDP;
 
-        var panOutboundProxy = this.FindControl<global::Avalonia.Controls.Border>("panOutboundProxy");
-        var icoOutboundExpander = this.FindControl<global::Avalonia.Controls.PathIcon>("icoOutboundExpander");
-        var cmbOutboundType = this.FindControl<global::Avalonia.Controls.ComboBox>("cmbOutboundType");
-        var txtOutboundAddr = this.FindControl<global::Avalonia.Controls.TextBox>("txtOutboundAddr");
-        var txtOutboundPort = this.FindControl<global::Avalonia.Controls.TextBox>("txtOutboundPort");
-        var togOutboundAuth = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togOutboundAuth");
-        var panOutboundAuth = this.FindControl<global::Avalonia.Controls.Border>("panOutboundAuth");
-        var txtOutboundUser = this.FindControl<global::Avalonia.Controls.TextBox>("txtOutboundUser");
-        var txtOutboundPass = this.FindControl<global::Avalonia.Controls.TextBox>("txtOutboundPass");
-        var togAdapterBinding = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togAdapterBinding");
-        var panAdapterBinding = this.FindControl<global::Avalonia.Controls.Border>("panAdapterBinding");
-        var icoAdapterBindingExpander = this.FindControl<global::Avalonia.Controls.PathIcon>("icoAdapterBindingExpander");
-
-        if (togOutboundProxy != null)
-        {
-            togOutboundProxy.IsChecked = _cfg.EnableOutboundProxy;
-            if (_cfg.EnableOutboundProxy && panOutboundProxy != null && icoOutboundExpander != null)
-            {
-            }
-            if (cmbOutboundType != null) cmbOutboundType.SelectedIndex = _cfg.OutboundProxyType == "HTTPS" ? 1 : 0;
-            if (txtOutboundAddr != null) txtOutboundAddr.Text = _cfg.OutboundProxyAddress;
-            if (txtOutboundPort != null) txtOutboundPort.Text = _cfg.OutboundProxyPort;
-            if (togOutboundAuth != null)
-            {
-                togOutboundAuth.IsChecked = _cfg.EnableOutboundAuth;
-                if (_cfg.EnableOutboundAuth && panOutboundAuth != null)
-                {
-                }
-            }
-            if (txtOutboundUser != null) txtOutboundUser.Text = _cfg.OutboundProxyUser;
-            if (txtOutboundPass != null) txtOutboundPass.Text = _cfg.OutboundProxyPass;
-        }
-
-        if (togAdapterBinding != null)
-        {
-            togAdapterBinding.IsChecked = _cfg.EnableAdapterBinding;
-            ucSettings?.TriggerUpdateAdapterBindingMutualExclusivity();
-        }
+        ucSettings?.UpdateSettingsUI();
 
         _isInitializingSettings = false;
         ApplyGlowSettings();

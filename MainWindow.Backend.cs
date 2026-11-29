@@ -611,7 +611,11 @@ public partial class MainWindow
 
     internal void TriggerOpenSplitTunnelPane() => _overlays.OpenPane(Views.OverlayNavigation.SplitTunnelPane);
 
-    internal void TriggerOpenSettingsPane() => _overlays.OpenPane(Views.OverlayNavigation.SettingsPane);
+    internal void TriggerOpenSettingsPane()
+    {
+        ucSettings?.UpdateSettingsUI();
+        _overlays.OpenPane(Views.OverlayNavigation.SettingsPane);
+    }
 
     internal void TriggerOpenAboutPane() => _overlays.OpenPane(Views.OverlayNavigation.AboutPane);
 

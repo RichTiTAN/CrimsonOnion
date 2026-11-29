@@ -440,9 +440,6 @@ private void togLoadBalanceAdapters_IsCheckedChanged(object? sender, global::Ava
             if (_main.State.IsEngineRunning)
                 _main.TriggerShowToast(CrimsonOnion.Localization.AppStrings.ToastReconnectChanges);
         }
-
-        if (cfg.LastBridge == BridgeNames.Snowflake)
-            _main.TriggerShowToast(CrimsonOnion.Localization.AppStrings.ToastLoadBalanceSnowflake);
     }
     else
     {
@@ -465,6 +462,59 @@ private void togLoadBalanceAdapters_IsCheckedChanged(object? sender, global::Ava
 
     UpdateAdapterBindingMutualExclusivity();
 }
+
+private void btnDpiBypassToggle_Click(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var src = e.Source as global::Avalonia.Controls.Control;
+        while (src != null)
+        {
+            if (src.Name == "togDpiBypass") return;
+            src = src.Parent as global::Avalonia.Controls.Control;
+        }
+
+        var pan       = this.FindControl<global::Avalonia.Controls.Border>("panDpiBypass");
+        var ico       = this.FindControl<global::Avalonia.Controls.PathIcon>("icoDpiBypassExpander");
+        var panToggle = this.FindControl<global::Avalonia.Controls.Border>("panDpiBypassToggle");
+        var btnToggle = this.FindControl<global::Avalonia.Controls.Button>("btnDpiBypassToggle");
+
+        if (pan != null)
+        {
+            if (pan.MaxHeight == 0) AnimateExpander(pan, ico, true, 110, panToggle, btnToggle);
+            else AnimateExpander(pan, ico, false, 0, panToggle, btnToggle);
+        }
+    }
+
+private void togDpiBypass_IsCheckedChanged(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_isInitializingSettings) return;
+        var tog = sender as global::Avalonia.Controls.ToggleSwitch;
+        if (tog == null) return;
+
+        bool on = tog.IsChecked ?? false;
+        if (_main!.Cfg.EnableDpiBypass == on) return;
+
+        _main.Cfg.EnableDpiBypass = on;
+        _main.TriggerRequestConfigSave();
+
+        if (_main.State.IsEngineRunning)
+            _main.TriggerShowToast(CrimsonOnion.Localization.AppStrings.ToastReconnectChanges);
+    }
+
+private void cmbDpiPreset_SelectionChanged(object? sender, global::Avalonia.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings) return;
+        var cmb = sender as global::Avalonia.Controls.ComboBox;
+        if (cmb?.SelectedItem is not global::Avalonia.Controls.ComboBoxItem item) return;
+
+        string preset = DpiBypass.NormalizePreset((string?)item.Content);
+        if (string.Equals(DpiBypass.NormalizePreset(_main!.Cfg.DpiBypassPreset), preset, StringComparison.Ordinal)) return;
+
+        _main.Cfg.DpiBypassPreset = preset;
+        _main.TriggerRequestConfigSave();
+
+        if (_main.State.IsEngineRunning)
+            _main.TriggerShowToast(CrimsonOnion.Localization.AppStrings.ToastReconnectChanges);
+    }
 
 private void btnDnsToggle_Click(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -842,9 +892,7 @@ private void togAdapterBinding_IsCheckedChanged(object? sender, global::Avalonia
                     _main!.Cfg.EnableAdapterBinding = true;
                     ClearLoadBalanceAdaptersMode();
                     _main!.TriggerRequestConfigSave();
-                    if (_main!.Cfg.LastBridge == BridgeNames.Snowflake)
-                        _main!.TriggerShowToast(CrimsonOnion.Localization.AppStrings.ToastAdapterBindingSnowflake);
-                    else if (_main!.State.IsEngineRunning)
+                    if (_main!.State.IsEngineRunning)
                         _main!.TriggerShowToast(CrimsonOnion.Localization.AppStrings.ToastReconnectChanges);
                 }
             }
@@ -1218,6 +1266,16 @@ private void ClearLoadBalanceAdaptersMode()
 
         ExpandLoadBalanceAdaptersPanel(false);
         UpdateAdapterBindingMutualExclusivity();
+
+        var togDpiBypass = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togDpiBypass");
+        if (togDpiBypass != null) togDpiBypass.IsChecked = _main.Cfg.EnableDpiBypass;
+
+        var cmbDpiPreset = this.FindControl<global::Avalonia.Controls.ComboBox>("cmbDpiPreset");
+        if (cmbDpiPreset != null)
+        {
+            int index = Array.IndexOf(DpiBypass.Presets, DpiBypass.Preset(_main.Cfg));
+            cmbDpiPreset.SelectedIndex = index < 0 ? 1 : index;
+        }
 
         _isInitializingSettings = false;
     }

@@ -31,6 +31,7 @@ internal sealed class XraySupervisor
     private const string CoreConfigArgs     = "run -c " + CoreConfigFileName;
     private const string AdapterConfigFileName = "adapter_config.json";
     private const string AdapterConfigArgs     = "run -c " + AdapterConfigFileName;
+    private const int DoorProbeMs = 900;
     private const string ExitConfigFileName    = "exit.json";
     private const string ExitConfigArgs        = "run -c " + ExitConfigFileName;
     internal const string AccessLogFileName        = "access.log";
@@ -109,6 +110,10 @@ internal sealed class XraySupervisor
     }
     internal bool StartAdapterBinding()
     {
+        if (!Door.Wanted(_cfg)) return false;
+
+        Door.Allocate();
+
         string? configJson = BuildAdapterConfig(_cfg);
         if (configJson == null) return false;
 
@@ -126,6 +131,10 @@ internal sealed class XraySupervisor
             _vpn.AdapterXrayPid = pid;
         }
 
+        Door.Unavailable = !Door.WaitForListening(Door.Port, DoorProbeMs);
+        if (Door.Unavailable)
+            SimpleLogger.Log($"[Door] The door core did not answer on 127.0.0.1:{Door.Port}.");
+
         return true;
     }
 
@@ -141,6 +150,7 @@ internal sealed class XraySupervisor
         Kill(ref _vpn.ExitPid);
         Kill(ref _vpn.AdapterXrayPid);
         ExitNodeChain.SetChainActive(false);
+        Door.Reset();
     }
     internal void StopCore()
     {
@@ -179,13 +189,9 @@ internal sealed class XraySupervisor
     internal static string? BuildAdapterConfig(AppConfig cfg)
     {
         if (LoadBalanceAdapters.IsUsable(cfg)) return BuildLoadBalanceAdapterConfig(cfg);
+        if (!Door.Wanted(cfg)) return null;
 
-        bool useAdapter  = cfg.EnableAdapterBinding && !string.IsNullOrWhiteSpace(cfg.SelectedAdapterIp);
-        bool useOutbound = cfg.EnableOutboundProxy
-            && !string.IsNullOrEmpty(cfg.OutboundProxyAddress)
-            && !string.IsNullOrEmpty(cfg.OutboundProxyPort);
-
-        if (!useAdapter && !useOutbound) return null;
+        bool useAdapter = Door.AdapterConfigured(cfg);
 
         var configObj = new JObject
         {
@@ -194,7 +200,7 @@ internal sealed class XraySupervisor
             {
                 new JObject
                 {
-                    ["port"] = 10819,
+                    ["port"] = Door.Port,
                     ["listen"] = "127.0.0.1",
                     ["protocol"] = "socks",
                     ["settings"] = new JObject { ["auth"] = "noauth", ["udp"] = true }
@@ -203,7 +209,9 @@ internal sealed class XraySupervisor
         };
 
         var outbounds = new JArray();
-        outbounds.Add(BuildRideOutbound(cfg, "bound_out", useAdapter ? cfg.SelectedAdapterIp : ""));
+        var boundObject = BuildRideOutbound(cfg, "bound_out", useAdapter ? cfg.SelectedAdapterIp : "");
+        DpiBypass.ApplyToOutbound(boundObject, cfg);
+        outbounds.Add(boundObject);
 
         var directOutbound = new JObject
         {
@@ -308,7 +316,9 @@ internal sealed class XraySupervisor
                 ["settings"] = new JObject { ["auth"] = "noauth", ["udp"] = true }
             });
 
-            outbounds.Add(BuildRideOutbound(cfg, outboundTag, ips[i]));
+            var lbObject = BuildRideOutbound(cfg, outboundTag, ips[i]);
+            DpiBypass.ApplyToOutbound(lbObject, cfg);
+            outbounds.Add(lbObject);
 
             rules.Add(new JObject
             {

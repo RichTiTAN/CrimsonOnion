@@ -86,6 +86,8 @@ namespace CrimsonOnion.Views
         private readonly Func<string> _mode;
         private readonly Func<int> _engines;
         private readonly Action<string> _toast;
+        private readonly Func<Task<bool>> _conjurePrompt;
+        private bool _askingConjure;
         private readonly Action<string> _ring;
         private readonly Action _save;
         private readonly Func<Task> _updateLanIp;
@@ -136,7 +138,8 @@ namespace CrimsonOnion.Views
             Action startGeoPing,
             Action startLogs,
             Action stopLogs,
-            Action resetLogTailer)
+            Action resetLogTailer,
+            Func<Task<bool>> conjurePrompt)
         {
             _cfg                = cfg;
             _state              = state;
@@ -163,8 +166,9 @@ namespace CrimsonOnion.Views
             _startLogs          = startLogs;
             _stopLogs           = stopLogs;
             _resetLogTailer     = resetLogTailer;
+            _conjurePrompt      = conjurePrompt;
         }
-        internal void ConnectClicked()
+        internal async void ConnectClicked()
         {
             if (_state.IsConnected || _state.IsEngineRunning)
             {
@@ -177,6 +181,24 @@ namespace CrimsonOnion.Views
                 if (VpnAdapterGuard.IsInUse())
                 {
                     _toast(AppStrings.ToastVpnAdapterInUse);
+                    return;
+                }
+            }
+
+            if (ConjureDoor.Blocks(_cfg))
+            {
+                if (_askingConjure) return;
+
+                SimpleLogger.Log("[Bridge] CONJURE refuses the door's local proxy (TOR_PT_PROXY); asking before the session starts.");
+
+                _askingConjure = true;
+                bool fixedIt;
+                try { fixedIt = await _conjurePrompt(); }
+                finally { _askingConjure = false; }
+
+                if (!fixedIt)
+                {
+                    _toast(AppStrings.ToastConjureDoorBlocked);
                     return;
                 }
             }

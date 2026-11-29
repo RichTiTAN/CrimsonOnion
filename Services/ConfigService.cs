@@ -65,6 +65,8 @@ namespace CrimsonOnion.Services
                 EnableOutboundAuth = config.EnableOutboundAuth,
                 OutboundProxyUser = config.OutboundProxyUser,
                 OutboundProxyPass = config.OutboundProxyPass,
+                EnableDpiBypass = config.EnableDpiBypass,
+                DpiBypassPreset = DpiBypass.NormalizePreset(config.DpiBypassPreset),
                 EnableAdapterBinding = config.EnableAdapterBinding,
                 SelectedAdapterName = config.SelectedAdapterName,
                 SelectedAdapterIp = config.SelectedAdapterIp,
@@ -135,6 +137,7 @@ namespace CrimsonOnion.Services
 
                 if (config.LastConfig == "Stable" || config.LastConfig == "Fast")
                     config.LastConfig = "Optimized";
+                config.DpiBypassPreset = DpiBypass.NormalizePreset(config.DpiBypassPreset);
                 if (config.LastBridge == BridgeNames.Snowflake && config.LastXrayMode == XraySupervisor.VpnMode)
                     config.LastXrayMode = XraySupervisor.ProxyMode;
             }

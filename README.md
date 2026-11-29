@@ -17,7 +17,7 @@ __APP TAKES TOO LONG TO CONNECT:__
 
 __UDP HANDLING:__
 - The Tor network only natively supports TCP traffic. However, you can still handle UDP traffic in two ways using this app:
-  1. Use the **Custom Xray Exit-Node** option to connect to an Xray config (VLESS, VMess, Trojan, SS) after Tor. Xray will encapsulate UDP traffic inside TCP (UDP over TCP), allowing it to pass through Tor successfully.
+  1. Use the **Custom Exit-Node** option to chain a personal server after Tor (Xray configs: VLESS, VMess, Trojan, SS, or an OpenVPN TCP profile). Xray/sing-box encapsulate UDP traffic inside TCP (UDP over TCP), allowing it to pass through Tor successfully.
   2. Use the **Direct UDP** option in Split Tunneling to bypass Tor entirely for UDP traffic. This will route all UDP directly to your internet adapter, which is useful for video games or voice chat, but it reduces your anonymity.
 
 __ROUTING/COUNTRIES:__  
@@ -30,6 +30,7 @@ __BRIDGE TYPE:__
 - On healthy networks you can use "Direct".
 - If Tor is blocked in your region you can choose other bridge types. Try with this order: Obfs4, Snowflake, meek_lite and see which one works better for you and your network interface.
 - **Custom Bridges**: By opening the Custom Bridge menu you can request webtunnel or obfs4 bridges; these are known to work very well in restricted areas. Alternatively, if you can't fetch bridges from inside the app, you can manually grab custom bridges and paste them here.
+- **CONJURE** is the one bridge that cannot run behind the local door: its transport refuses the proxy Tor hands it (`TOR_PT_PROXY`) and exits, so Tor reports *no configured transport called conjure*. It therefore cannot be combined with BIND ADAPTER, OUTBOUND PROXY, LOAD-BALANCE ADAPTERS or DPI BYPASS — the app asks before it switches, and turns those off for you if you say yes.
 
 __TOR ENGINES:__
 - You can set the amount of Tor instances that you want to run and load-balance. Higher doesn't always mean faster; 6 is the recommended amount for use on a single device. You can go higher if you want to connect other devices to the app.
@@ -60,9 +61,11 @@ __START-UP:__
 - **MINIMIZE TO TRAY**: Allow the app to minimize to the system tray instead of the taskbar.
 
 __CONNECTION:__  
-- **CUSTOM XRAY EXIT-NODE**: Configure the last hop of the Tor network to be a custom Xray config. Path: `you → Tor → your Xray server → internet`. You can paste outbound JSON or import a share link (VLESS, VMess, Trojan, SS). Only ports 80 and 443 work over Tor; REALITY, KCP, and QUIC are blocked.
+- **CUSTOM EXIT-NODE**: Configure the last hop of the Tor network to be a custom server. Path: `you → Tor → your exit server → internet`. Paste an Xray outbound JSON or a share link (VLESS, VMess, Trojan, SS), a plain-TCP VLESS config, or an OpenVPN **TCP** profile (`.ovpn`, which may ask for a username and password). Xray-carried configs are chained inside xray; plain-TCP VLESS and OpenVPN TCP are carried by a dedicated sing-box exit engine, so they work in both Proxy and VPN modes and the shared local/LAN port follows the chain (10818 by default, the exit engine's port while it is active). Only ports 80 and 443 work over Tor for xray-carried configs; KCP and QUIC are blocked. **WireGuard and UDP-based configs (OpenVPN UDP, KCP, QUIC, Hysteria) are rejected.** The **IMPORT** button takes `.json`, `.ovpn` and `.conf`; with an OpenVPN exit node, 1-2 Tor instances are recommended (a single tunnel gains nothing from more, and the app says so when you add one).
 - **OUTBOUND PROXY**: Route your Tor traffic through an upstream HTTPS or SOCKS5 Proxy.
 - **BIND ADAPTER**: Forces all Tor traffic to exclusively exit through the selected network adapter.
+- **LOAD-BALANCE ADAPTERS**: Spreads your Tor instances over two to four network adapters and rotates them in turn (instance 1 → adapter 1, instance 2 → adapter 2, instance 3 → adapter 1, …), so each copy leaves through its own adapter. Needs at least two adapters and cannot be combined with BIND ADAPTER; it can run alongside OUTBOUND PROXY, in which case each adapter's door reaches the upstream proxy through its own adapter.
+- **DPI BYPASS**: Fragments the TLS handshake of Tor's own outgoing connection so a DPI middlebox that inspects packets cannot read it in one go. It rides in the same local xray door that BIND ADAPTER and OUTBOUND PROXY already use, so that door now starts whenever this option — or either of them, or LOAD-BALANCE ADAPTERS — is on, and every Tor instance dials through it. Three presets: **LIGHT** (one small first segment), **BALANCED** (also splits at the server name and waits 1-2 ms between the pieces, the default) and **STRONG** (more fragments and a longer wait, for stricter filters). It covers Tor's connection to its guards and the upstream proxy hop; bridges carried by a pluggable transport (obfs4, meek, Snowflake, conjure) do their own wire handshake and are not covered, and neither is the exit-node chain (it already travels inside Tor). The pick is saved immediately and applies on the next connection. It splits what a stateless DPI box would otherwise read as one packet — it is not a substitute for bridges against IP-level blocking.
 - **DNS SETTINGS**: 
   - **DoH**: Resolve DNS through encrypted DNS-over-HTTPS to reduce leaks and censorship (applies in Proxy and VPN modes).
   - **System DNS**: Changes the Windows DNS of your main network adapter when you connect so Tor bootstrap benefits from it.
@@ -70,7 +73,7 @@ __CONNECTION:__
 - **ALLOW LAN CONNECTIONS**: Allow other devices on your local network to connect to Tor using the app (provides a LAN IP and Port). Now supports **AUTHENTICATION** so devices must supply a username and password to use this proxy.
 
 __SYSTEM:__
-- **DEBUG MODE**: Catches errors in the logs folder.
+- **DEBUG MODE**: Launches each backend engine's window in the command line for debugging and live log viewing.
 - **LANGUAGE**: Switch between ENGLISH and PERSIAN.
 - **DESKTOP / START MENU SHORTCUT**: Easily create application shortcuts.
 

@@ -131,6 +131,7 @@ namespace CrimsonOnion.Views
 
             if (_find(buttonName) is Button lit) lit.Classes.Add(ActiveOptionClass);
         }
+        internal static bool IsConjureButton(string? name) => name == ConjureButton;
         private static string ButtonOf(string bridge)
         {
             foreach (var (name, button) in Presets)
@@ -183,15 +184,6 @@ namespace CrimsonOnion.Views
             UpdateAdvancedUI();
 
             UpdateModeUI();
-
-            if (Active == Snowflake && _cfg.EnableAdapterBinding)
-            {
-                _toast(AppStrings.ToastAdapterBindingSnowflake);
-            }
-            else if (Active == Snowflake && _cfg.EnableLoadBalanceAdapters)
-            {
-                _toast(AppStrings.ToastLoadBalanceSnowflake);
-            }
 
             if (Active == Custom) OpenCustomPanel(); else CloseCustomPanel();
 
