@@ -267,13 +267,11 @@ internal sealed class XraySupervisor
                 && !string.IsNullOrEmpty(cfg.OutboundProxyUser)
                 && !string.IsNullOrEmpty(cfg.OutboundProxyPass))
             {
-                serverObj["users"] = new JArray
-                {
-                    new JObject { ["user"] = cfg.OutboundProxyUser, ["pass"] = cfg.OutboundProxyPass }
-                };
+                serverObj["user"] = cfg.OutboundProxyUser;
+                serverObj["pass"] = cfg.OutboundProxyPass;
             }
 
-            outbound["settings"] = new JObject { ["servers"] = new JArray { serverObj } };
+            outbound["settings"] = serverObj;
         }
         else
         {

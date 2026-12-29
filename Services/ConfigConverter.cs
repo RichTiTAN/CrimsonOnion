@@ -122,22 +122,22 @@ namespace CrimsonOnion.Services
                 case "vless":
                 case "vmess":
                 {
-                    var node = (settings?["vnext"] as JArray)?.OfType<JObject>().FirstOrDefault();
+                    var node = ServerNode(settings);
                     if (!ServerPort(node, sb, out string serverError)) { error = serverError; return null; }
-                    var user = (node?["users"] as JArray)?.OfType<JObject>().FirstOrDefault();
+                    var user = UserNode(settings, node);
                     string id = user?["id"]?.ToString() ?? "";
                     if (id.Length == 0) { error = $"{protocol} outbound has no user id"; return null; }
                     sb["type"] = protocol;
                     sb["uuid"] = id;
                     if (protocol == "vless")
                     {
-                        string flow = user["flow"]?.ToString() ?? "";
+                        string flow = user?["flow"]?.ToString() ?? "";
                         if (flow.Length > 0) sb["flow"] = flow;
                     }
                     else
                     {
                         sb["alter_id"] = IntOf(user, "alterId");
-                        sb["security"] = NonEmpty(user["security"]) ?? "auto";
+                        sb["security"] = NonEmpty(user?["security"]) ?? "auto";
                     }
                     break;
                 }
@@ -146,7 +146,7 @@ namespace CrimsonOnion.Services
                 case "socks":
                 case "http":
                 {
-                    var node = (settings?["servers"] as JArray)?.OfType<JObject>().FirstOrDefault();
+                    var node = ServerNode(settings);
                     if (!ServerPort(node, sb, out string serverError)) { error = serverError; return null; }
                     sb["type"] = protocol;
                     if (protocol == "trojan")
@@ -166,7 +166,7 @@ namespace CrimsonOnion.Services
                     else
                     {
                         if (protocol == "socks") sb["version"] = "5";
-                        var user = (node["users"] as JArray)?.OfType<JObject>().FirstOrDefault();
+                        var user = UserNode(settings, node);
                         string username = FirstNonEmpty(user?["user"]?.ToString() ?? "", user?["username"]?.ToString() ?? "");
                         string password = FirstNonEmpty(user?["pass"]?.ToString() ?? "", user?["password"]?.ToString() ?? "");
                         if (username.Length > 0) sb["username"] = username;
@@ -218,6 +218,7 @@ namespace CrimsonOnion.Services
             if (protocol == "hysteria" && sb["tls"] == null)
                 sb["tls"] = new JObject { ["enabled"] = true };
             BuildSingboxMux(xray["mux"] as JObject, sb);
+            BuildSingboxMux(settings?["multiplex"] as JObject, sb);
             return sb;
         }
 
@@ -234,6 +235,88 @@ namespace CrimsonOnion.Services
             sb["server"]      = address;
             sb["server_port"] = port;
             return true;
+        }
+
+        private static JObject? ServerNode(JObject? settings)
+        {
+            if (settings == null) return null;
+            if (NonEmpty(settings["address"]) != null || IntOf(settings, "port") > 0) return settings;
+            var vnext = (settings["vnext"] as JArray)?.OfType<JObject>().FirstOrDefault();
+            if (vnext != null) return vnext;
+            return (settings["servers"] as JArray)?.OfType<JObject>().FirstOrDefault();
+        }
+
+        private static JObject? UserNode(JObject? settings, JObject? node)
+            => (node?["users"] as JArray)?.OfType<JObject>().FirstOrDefault() ?? settings;
+
+        public static void NormalizeXrayOutbound(JObject outbound)
+        {
+            if (outbound == null) return;
+            var settings = outbound["settings"] as JObject;
+            string protocol = outbound["protocol"]?.ToString()?.ToLowerInvariant() ?? "";
+            if (settings != null)
+            {
+                if (settings["vnext"] is JArray vnext)
+                {
+                    var node = vnext.OfType<JObject>().FirstOrDefault();
+                    if (node != null)
+                    {
+                        if (settings["address"] == null && node["address"] != null) settings["address"] = node["address"].DeepClone();
+                        if (settings["port"] == null && node["port"] != null) settings["port"] = node["port"].DeepClone();
+                        var user = (node["users"] as JArray)?.OfType<JObject>().FirstOrDefault();
+                        if (user != null)
+                        {
+                            if (settings["id"] == null && user["id"] != null) settings["id"] = user["id"].DeepClone();
+                            if (protocol == "vless")
+                            {
+                                if (settings["flow"] == null && user["flow"] != null) settings["flow"] = user["flow"].DeepClone();
+                                if (settings["encryption"] == null) settings["encryption"] = user["encryption"]?.ToString() ?? "none";
+                            }
+                            if (protocol == "vmess" && settings["security"] == null && user["security"] != null)
+                                settings["security"] = user["security"].DeepClone();
+                        }
+                    }
+                    settings.Remove("vnext");
+                }
+                if (settings["servers"] is JArray servers)
+                {
+                    var node = servers.OfType<JObject>().FirstOrDefault();
+                    if (node != null)
+                    {
+                        foreach (string key in new[] { "address", "port", "password", "method", "plugin", "plugin_opts" })
+                        {
+                            if (settings[key] == null && node[key] != null) settings[key] = node[key].DeepClone();
+                        }
+                        var user = (node["users"] as JArray)?.OfType<JObject>().FirstOrDefault();
+                        if (user != null)
+                        {
+                            string name = FirstNonEmpty(user["user"]?.ToString() ?? "", user["username"]?.ToString() ?? "");
+                            string pass = FirstNonEmpty(user["pass"]?.ToString() ?? "", user["password"]?.ToString() ?? "");
+                            if (settings["user"] == null && name.Length > 0) settings["user"] = name;
+                            if (settings["pass"] == null && pass.Length > 0) settings["pass"] = pass;
+                        }
+                    }
+                    settings.Remove("servers");
+                }
+            }
+            if (outbound["mux"] is JObject legacyMux)
+            {
+                if (settings != null && (protocol == "vless" || protocol == "vmess") && settings["multiplex"] == null)
+                {
+                    bool enabled = legacyMux["enabled"] == null || BoolOf(legacyMux, "enabled", false);
+                    if (enabled)
+                    {
+                        int maxStreams = IntOf(legacyMux, "maxStreams", 8);
+                        if (maxStreams < 1) maxStreams = 8;
+                        settings["multiplex"] = new JObject
+                        {
+                            ["maxInnerConns"]   = Math.Min(maxStreams, short.MaxValue),
+                            ["xudpProxyUDP443"] = "reject"
+                        };
+                    }
+                }
+                outbound.Remove("mux");
+            }
         }
 
         private static bool BuildSingboxTls(JObject stream, JObject sb, out string error)
@@ -353,12 +436,16 @@ namespace CrimsonOnion.Services
 
         private static void BuildSingboxMux(JObject mux, JObject sb)
         {
-            if (mux == null || !BoolOf(mux, "enabled", false)) return;
+            if (mux == null) return;
+            bool legacy = mux["enabled"] != null;
+            if (legacy && !BoolOf(mux, "enabled", false)) return;
+            int maxStreams = legacy ? IntOf(mux, "maxStreams", 8) : IntOf(mux, "maxInnerConns", 8);
+            if (maxStreams < 1) maxStreams = 8;
             sb["multiplex"] = new JObject
             {
                 ["enabled"]     = true,
                 ["protocol"]    = NonEmpty(mux["protocol"]) ?? "h2mux",
-                ["max_streams"] = IntOf(mux, "maxStreams", 8),
+                ["max_streams"] = maxStreams,
                 ["padding"]     = BoolOf(mux, "padding", false)
             };
         }
@@ -412,6 +499,7 @@ namespace CrimsonOnion.Services
                 error = udpReason;
                 return false;
             }
+            NormalizeXrayOutbound(single);
             xrayDoc = new JObject { ["outbounds"] = new JArray { single } }.ToString(Newtonsoft.Json.Formatting.None);
             if (label.Length == 0)
             {
@@ -707,52 +795,31 @@ namespace CrimsonOnion.Services
                 {
                     string uuid = sb["uuid"]?.ToString() ?? "";
                     if (uuid.Length == 0) { error = "vless outbound has no uuid"; return null; }
-                    var user = new JObject { ["id"] = uuid, ["encryption"] = "none" };
+                    settings["address"]    = server;
+                    settings["port"]       = port;
+                    settings["id"]         = uuid;
+                    settings["encryption"] = "none";
                     string flow = sb["flow"]?.ToString() ?? "";
-                    if (flow.Length > 0) user["flow"] = flow;
-                    settings["vnext"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["address"] = server,
-                            ["port"]    = port,
-                            ["users"]   = new JArray { user }
-                        }
-                    };
+                    if (flow.Length > 0) settings["flow"] = flow;
                     break;
                 }
                 case "vmess":
                 {
                     string uuid = sb["uuid"]?.ToString() ?? "";
                     if (uuid.Length == 0) { error = "vmess outbound has no uuid"; return null; }
-                    settings["vnext"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["address"] = server,
-                            ["port"]    = port,
-                            ["users"]   = new JArray
-                            {
-                                new JObject
-                                {
-                                    ["id"]       = uuid,
-                                    ["alterId"]  = IntOf(sb, "alter_id"),
-                                    ["security"] = NonEmpty(sb["security"]) ?? "auto",
-                                    ["level"]    = 0
-                                }
-                            }
-                        }
-                    };
+                    settings["address"]  = server;
+                    settings["port"]     = port;
+                    settings["id"]       = uuid;
+                    settings["security"] = NonEmpty(sb["security"]) ?? "auto";
                     break;
                 }
                 case "trojan":
                 {
                     string password = sb["password"]?.ToString() ?? "";
                     if (password.Length == 0) { error = "trojan outbound has no password"; return null; }
-                    settings["servers"] = new JArray
-                    {
-                        new JObject { ["address"] = server, ["port"] = port, ["password"] = password }
-                    };
+                    settings["address"]  = server;
+                    settings["port"]     = port;
+                    settings["password"] = password;
                     break;
                 }
                 case "shadowsocks":
@@ -764,37 +831,28 @@ namespace CrimsonOnion.Services
                         error = "shadowsocks outbound has no method / password";
                         return null;
                     }
-                    var serverObj = new JObject
-                    {
-                        ["address"]  = server,
-                        ["port"]     = port,
-                        ["method"]   = method,
-                        ["password"] = password
-                    };
+                    settings["address"]  = server;
+                    settings["port"]     = port;
+                    settings["method"]   = method;
+                    settings["password"] = password;
                     string plugin = sb["plugin"]?.ToString() ?? "";
                     if (plugin.Length > 0)
                     {
-                        serverObj["plugin"] = plugin;
+                        settings["plugin"] = plugin;
                         string opts = sb["plugin_opts"]?.ToString() ?? "";
-                        if (opts.Length > 0) serverObj["plugin_opts"] = opts;
+                        if (opts.Length > 0) settings["plugin_opts"] = opts;
                     }
-                    settings["servers"] = new JArray { serverObj };
                     break;
                 }
                 case "socks":
                 case "http":
                 {
-                    var serverObj = new JObject { ["address"] = server, ["port"] = port };
+                    settings["address"] = server;
+                    settings["port"]    = port;
                     string user = sb["username"]?.ToString() ?? "";
                     string pass = sb["password"]?.ToString() ?? "";
-                    if (user.Length > 0 || pass.Length > 0)
-                    {
-                        serverObj["users"] = new JArray
-                        {
-                            new JObject { ["user"] = user, ["pass"] = pass, ["level"] = 0 }
-                        };
-                    }
-                    settings["servers"] = new JArray { serverObj };
+                    if (user.Length > 0) settings["user"] = user;
+                    if (pass.Length > 0) settings["pass"] = pass;
                     break;
                 }
                 case "hysteria2":
@@ -902,10 +960,10 @@ namespace CrimsonOnion.Services
             string tag = sb["tag"]?.ToString() ?? "";
             if (tag.Length > 0) xray["tag"] = tag;
             xray["protocol"] = type == "hysteria2" ? "hysteria" : type;
+            var mux = BuildMux(sb);
+            if (mux != null && (type == "vless" || type == "vmess")) settings["multiplex"] = mux;
             xray["settings"] = settings;
             if (stream.Count > 0) xray["streamSettings"] = stream;
-            var mux = BuildMux(sb);
-            if (mux != null) xray["mux"] = mux;
             return xray;
         }
 
@@ -1063,12 +1121,12 @@ namespace CrimsonOnion.Services
         private static JObject? BuildMux(JObject sb)
         {
             if (sb["multiplex"] is not JObject mux || !BoolOf(mux, "enabled", true)) return null;
+            int maxStreams = IntOf(mux, "max_streams", 8);
+            if (maxStreams < 1) maxStreams = 8;
             return new JObject
             {
-                ["enabled"]    = true,
-                ["protocol"]   = NonEmpty(mux["protocol"]) ?? "h2mux",
-                ["maxStreams"] = IntOf(mux, "max_streams", 8),
-                ["padding"]    = BoolOf(mux, "padding", false)
+                ["maxInnerConns"]   = Math.Min(maxStreams, short.MaxValue),
+                ["xudpProxyUDP443"] = "reject"
             };
         }
 

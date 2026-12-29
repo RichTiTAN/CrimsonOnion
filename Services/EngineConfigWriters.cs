@@ -152,7 +152,7 @@ namespace CrimsonOnion.Services
             {
                 string tag = $"tor{i}";
                 torOutboundTags.Add(tag);
-                outbounds.Add(new { tag, protocol = "socks", settings = new { servers = new[] { new { address = "127.0.0.1", port = 19050 + i } } }, streamSettings = new { network = "raw" }, mux = new { enabled = false, concurrency = -1 } });
+                outbounds.Add(new { tag, protocol = "socks", settings = new { address = "127.0.0.1", port = 19050 + i }, streamSettings = new { network = "raw" } });
             }
 
             if (config.EnableAdBlock || (config.EnableDirect && !string.IsNullOrWhiteSpace(config.LastBlockSplit)))
@@ -268,7 +268,12 @@ namespace CrimsonOnion.Services
                 {
                     var parsed = JObject.Parse(raw);
                     if (parsed["outbounds"] is JArray arr)
-                        return arr.OfType<JObject>().FirstOrDefault(o => o["protocol"]?.ToString() != "freedom" && o["protocol"]?.ToString() != "blackhole");
+                    {
+                        var picked = arr.OfType<JObject>().FirstOrDefault(o => o["protocol"]?.ToString() != "freedom" && o["protocol"]?.ToString() != "blackhole");
+                        if (picked != null) ConfigConverter.NormalizeXrayOutbound(picked);
+                        return picked;
+                    }
+                    ConfigConverter.NormalizeXrayOutbound(parsed);
                     return parsed;
                 }
                 if (TunnelConfigParser.LooksLikeTunnel(raw)) return null;

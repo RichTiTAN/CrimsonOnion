@@ -110,6 +110,8 @@ namespace CrimsonOnion.Services
                     var outb = arr[0] as JObject;
                     if (outb?["settings"] is JObject settings)
                     {
+                        var flatAddress = settings["address"]?.ToString();
+                        if (!string.IsNullOrEmpty(flatAddress)) return flatAddress;
                         if (settings["vnext"] is JArray vnext && vnext.Count > 0)
                         {
                             var address = vnext[0]?["address"]?.ToString();
@@ -184,6 +186,9 @@ namespace CrimsonOnion.Services
             if (outbound == null) return false;
             var settings = outbound["settings"] as JObject;
             if (settings == null) return false;
+
+            if (!string.IsNullOrWhiteSpace(settings["address"]?.ToString()))
+                return IsLocalAddress(settings["address"]?.ToString());
 
             // VMess / VLESS / Trojan
             if (settings["vnext"] is JArray vnext && vnext.Count > 0)
@@ -382,8 +387,7 @@ namespace CrimsonOnion.Services
             {
                 ["protocol"] = "wireguard",
                 ["settings"] = settings,
-                ["streamSettings"] = new JObject { ["network"] = "raw" },
-                ["mux"] = new JObject { ["enabled"] = false }
+                ["streamSettings"] = new JObject { ["network"] = "raw" }
             };
         }
 
@@ -396,23 +400,10 @@ namespace CrimsonOnion.Services
                 ["protocol"] = "vmess",
                 ["settings"] = new JObject
                 {
-                    ["vnext"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["address"] = v["add"]?.ToString(),
-                            ["port"] = int.TryParse(v["port"]?.ToString(), out int p) ? p : 443,
-                            ["users"] = new JArray
-                            {
-                                new JObject
-                                {
-                                    ["id"] = v["id"]?.ToString(),
-                                    ["alterId"] = int.TryParse(v["aid"]?.ToString(), out int aid) ? aid : 0,
-                                    ["security"] = string.IsNullOrEmpty(v["scy"]?.ToString()) ? "auto" : v["scy"]?.ToString()
-                                }
-                            }
-                        }
-                    }
+                    ["address"] = v["add"]?.ToString(),
+                    ["port"] = int.TryParse(v["port"]?.ToString(), out int p) ? p : 443,
+                    ["id"] = v["id"]?.ToString(),
+                    ["security"] = string.IsNullOrEmpty(v["scy"]?.ToString()) ? "auto" : v["scy"]?.ToString()
                 }
             };
             var query = new NameValueCollection();
@@ -437,27 +428,15 @@ namespace CrimsonOnion.Services
                 ["protocol"] = "vless",
                 ["settings"] = new JObject
                 {
-                    ["vnext"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["address"] = uri.IdnHost,
-                            ["port"] = uri.Port,
-                            ["users"] = new JArray
-                            {
-                                new JObject
-                                {
-                                    ["id"] = uri.UserInfo,
-                                    ["encryption"] = query["encryption"] ?? "none"
-                                }
-                            }
-                        }
-                    }
+                    ["address"] = uri.IdnHost,
+                    ["port"] = uri.Port,
+                    ["id"] = uri.UserInfo,
+                    ["encryption"] = query["encryption"] ?? "none"
                 }
             };
             if (!string.IsNullOrEmpty(query["flow"]))
             {
-                outbound["settings"]!["vnext"]![0]!["users"]![0]!["flow"] = query["flow"];
+                outbound["settings"]!["flow"] = query["flow"];
             }
             AddStreamSettings(outbound, query);
             return outbound;
@@ -472,15 +451,9 @@ namespace CrimsonOnion.Services
                 ["protocol"] = "trojan",
                 ["settings"] = new JObject
                 {
-                    ["servers"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["address"] = uri.IdnHost,
-                            ["port"] = uri.Port,
-                            ["password"] = uri.UserInfo
-                        }
-                    }
+                    ["address"] = uri.IdnHost,
+                    ["port"] = uri.Port,
+                    ["password"] = uri.UserInfo
                 }
             };
             AddStreamSettings(outbound, query);
@@ -530,16 +503,10 @@ namespace CrimsonOnion.Services
                 ["protocol"] = "shadowsocks",
                 ["settings"] = new JObject
                 {
-                    ["servers"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["address"] = host,
-                            ["port"] = port,
-                            ["method"] = mpParts[0],
-                            ["password"] = mpParts[1]
-                        }
-                    }
+                    ["address"] = host,
+                    ["port"] = port,
+                    ["method"] = mpParts[0],
+                    ["password"] = mpParts[1]
                 }
             };
             return outbound;
@@ -639,25 +606,13 @@ namespace CrimsonOnion.Services
             };
             if (!string.IsNullOrEmpty(user) || !string.IsNullOrEmpty(pass))
             {
-                if (!(string.IsNullOrEmpty(user) && string.IsNullOrEmpty(pass)))
-                {
-                    server["users"] = new JArray
-                    {
-                        new JObject
-                        {
-                            ["user"] = user,
-                            ["pass"] = pass
-                        }
-                    };
-                }
+                server["user"] = user;
+                server["pass"] = pass;
             }
             var outbound = new JObject
             {
                 ["protocol"] = "socks",
-                ["settings"] = new JObject
-                {
-                    ["servers"] = new JArray { server }
-                }
+                ["settings"] = server
             };
             AddStreamSettings(outbound, query);
             return outbound;
@@ -822,7 +777,17 @@ namespace CrimsonOnion.Services
                 var stream = root["streamSettings"] as JObject;
                 string address = "", password = "", method = "", id = "", flow = "", alterId = "0", vmessSecurity = "auto";
                 int port = 0;
-                if (settings?["vnext"] is JArray vnext && vnext.Count > 0)
+                if (!string.IsNullOrWhiteSpace(settings?["address"]?.ToString()))
+                {
+                    address = settings["address"]?.ToString() ?? "";
+                    port = settings["port"]?.Value<int>() ?? 0;
+                    password = settings["password"]?.ToString() ?? "";
+                    method = settings["method"]?.ToString() ?? "";
+                    id = settings["id"]?.ToString() ?? "";
+                    flow = settings["flow"]?.ToString() ?? "";
+                    vmessSecurity = settings["security"]?.ToString() ?? "auto";
+                }
+                else if (settings?["vnext"] is JArray vnext && vnext.Count > 0)
                 {
                     var node = (JObject)vnext[0];
                     address = node["address"]?.ToString() ?? "";

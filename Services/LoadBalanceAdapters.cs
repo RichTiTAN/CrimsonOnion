@@ -31,6 +31,9 @@ namespace CrimsonOnion.Services
         internal const int SingleAdapterProxyPort = 10819;
 
         internal static List<string> ActiveEntries(AppConfig? cfg)
+            => ActiveEntries(cfg, null);
+
+        internal static List<string> ActiveEntries(AppConfig? cfg, HashSet<string>? liveIps)
         {
             var entries = new List<string>();
             if (cfg == null) return entries;
@@ -41,7 +44,8 @@ namespace CrimsonOnion.Services
                 if (entry.Length == 0) continue;
 
                 string ip = IpOf(entry);
-                if (ip.Length == 0 || !IsAddressLive(ip)) continue;
+                bool live = liveIps == null ? IsAddressLive(ip) : ip.Length > 0 && liveIps.Contains(ip);
+                if (ip.Length == 0 || !live) continue;
                 if (entries.Any(existing => string.Equals(IpOf(existing), ip, StringComparison.OrdinalIgnoreCase))) continue;
 
                 entries.Add(entry);
@@ -52,6 +56,9 @@ namespace CrimsonOnion.Services
 
         internal static List<string> ActiveIps(AppConfig? cfg)
             => ActiveEntries(cfg).Select(IpOf).Where(ip => ip.Length > 0).ToList();
+
+        internal static List<string> ActiveIps(AppConfig? cfg, HashSet<string> liveIps)
+            => ActiveEntries(cfg, liveIps).Select(IpOf).Where(ip => ip.Length > 0).ToList();
 
         internal static bool IsUsable(AppConfig? cfg)
             => cfg is { EnableLoadBalanceAdapters: true } && ActiveIps(cfg).Count >= MinSlots;
