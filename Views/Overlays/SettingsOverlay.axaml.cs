@@ -165,12 +165,16 @@ private void btnAdapterBindingToggle_Click(object? sender, global::Avalonia.Inte
 
 private const int LbAdapterMinSlots = 2;
 private const int LbAdapterMaxSlots = 4;
+private const double LbPanelOpenHeight = 200;
+private const double LbPanelPairHeight = 72;
 private bool _lbToggleResetByCode;
+private double _lbSecondPairHeight;
 
 internal void TriggerScanLoadBalanceAdapters()
 {
-    PruneLbAdapterConfig();
-    RefreshLbAdapterCombos();
+    var available = SplitTunnelService.ListUsableAdapters(includeDefault: false);
+    PruneLbAdapterConfig(available);
+    RefreshLbAdapterCombos(available);
 }
 
 private global::Avalonia.Controls.ComboBox? LbCombo(int slot)
@@ -199,8 +203,8 @@ private void btnLoadBalanceAdaptersToggle_Click(object? sender, global::Avalonia
 
     if (pan.MaxHeight == 0)
     {
-        RefreshLbAdapterCombos();
         ExpandLoadBalanceAdaptersPanel(true);
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(() => RefreshLbAdapterCombos(), global::Avalonia.Threading.DispatcherPriority.Background);
     }
     else
     {
@@ -216,7 +220,44 @@ private void ExpandLoadBalanceAdaptersPanel(bool open)
     var btnToggle = this.FindControl<global::Avalonia.Controls.Button>("btnLoadBalanceAdaptersToggle");
     if (pan == null) return;
 
-    AnimateExpander(pan, ico, open, open ? 200 : 0, panToggle, btnToggle);
+    bool withPair = SyncLbSecondPairHeight();
+    double openHeight = open ? (withPair ? LbPanelOpenHeight + LbPanelPairHeight : LbPanelOpenHeight) : 0;
+
+    AnimateExpander(pan, ico, open, openHeight, panToggle, btnToggle);
+}
+
+private bool SyncLbSecondPairHeight()
+{
+    bool showSecondRow = LbVisibleSlots() >= 3;
+    var secondRowPan = this.FindControl<global::Avalonia.Controls.Border>("panLbAdapterRow2");
+    if (secondRowPan == null) return showSecondRow;
+
+    double wantedPair = showSecondRow ? LbPanelPairHeight : 0;
+    if (Math.Abs(_lbSecondPairHeight - wantedPair) > 0.5)
+    {
+        var panel = this.FindControl<global::Avalonia.Controls.Border>("panLoadBalanceAdapters");
+        if (panel is { MaxHeight: > 0 })
+        {
+            panel.MaxHeight = Math.Max(0, panel.MaxHeight + (wantedPair - _lbSecondPairHeight));
+        }
+
+        _lbSecondPairHeight = wantedPair;
+        secondRowPan.MaxHeight = wantedPair;
+    }
+
+    secondRowPan.Opacity = showSecondRow ? 1 : 0;
+    return showSecondRow;
+}
+
+private static HashSet<string> LbLiveIps(List<string> available)
+{
+    var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (string entry in available)
+    {
+        string ip = LoadBalanceAdapters.IpOf(entry);
+        if (ip.Length > 0) live.Add(ip);
+    }
+    return live;
 }
 
 private void CollapseAdapterBindingPanel()
@@ -231,6 +272,9 @@ private void CollapseAdapterBindingPanel()
 }
 
 private void RefreshLbAdapterCombos()
+    => RefreshLbAdapterCombos(null);
+
+private void RefreshLbAdapterCombos(List<string>? available)
 {
     if (_main == null) return;
 
@@ -239,16 +283,10 @@ private void RefreshLbAdapterCombos()
     try
     {
         int visible = LbVisibleSlots();
-        bool showSecondRow = visible >= 3;
-        var secondRowPan = this.FindControl<global::Avalonia.Controls.Border>("panLbAdapterRow2");
-        if (secondRowPan != null)
-        {
-            secondRowPan.MaxHeight = showSecondRow ? 36 : 0;
-            secondRowPan.Opacity   = showSecondRow ? 1 : 0;
-        }
+        SyncLbSecondPairHeight();
 
         var stored  = _main.Cfg.LoadBalanceAdapters ?? new List<string>();
-        var all     = SplitTunnelService.ListUsableAdapters(includeDefault: false);
+        var all     = available ?? SplitTunnelService.ListUsableAdapters(includeDefault: false);
 
         for (int slot = 1; slot <= LbAdapterMaxSlots; slot++)
         {
@@ -262,8 +300,8 @@ private void RefreshLbAdapterCombos()
             if (slot == 4) row.IsEnabled = visible >= 4;
             if (slot > visible)
             {
-                cmb.ItemsSource  = null;
-                cmb.SelectedItem = null;
+                if (cmb.ItemsSource != null) cmb.ItemsSource = null;
+                if (cmb.SelectedItem != null) cmb.SelectedItem = null;
                 continue;
             }
 
@@ -277,8 +315,10 @@ private void RefreshLbAdapterCombos()
             }
 
             var items = all.Where(a => !taken.Contains(a)).ToList();
-            cmb.ItemsSource  = items;
-            cmb.SelectedItem = items.Contains(keep) ? keep : null;
+            if (!(cmb.ItemsSource is List<string> current) || !current.SequenceEqual(items, StringComparer.Ordinal))
+                cmb.ItemsSource = items;
+            string? wanted = items.Contains(keep) ? keep : null;
+            if (!Equals(cmb.SelectedItem, wanted)) cmb.SelectedItem = wanted;
         }
 
         var add = this.FindControl<global::Avalonia.Controls.Button>("btnLbAddAdapter");
@@ -315,13 +355,16 @@ private void RefreshLbAdapterHint(int visible, List<string> stored, List<string>
 }
 
 private void PruneLbAdapterConfig()
+    => PruneLbAdapterConfig(null);
+
+private void PruneLbAdapterConfig(List<string>? known)
 {
     if (_main == null) return;
 
     var list = _main.Cfg.LoadBalanceAdapters;
     if (list == null || list.Count == 0) return;
 
-    var available = SplitTunnelService.ListUsableAdapters(includeDefault: false);
+    var available = known ?? SplitTunnelService.ListUsableAdapters(includeDefault: false);
     bool changed  = false;
     for (int i = 0; i < list.Count; i++)
     {
@@ -412,10 +455,11 @@ private void togLoadBalanceAdapters_IsCheckedChanged(object? sender, global::Ava
 
     if (tog.IsChecked == true)
     {
-        PruneLbAdapterConfig();
-        RefreshLbAdapterCombos();
+        var available = SplitTunnelService.ListUsableAdapters(includeDefault: false);
+        PruneLbAdapterConfig(available);
+        RefreshLbAdapterCombos(available);
 
-        if (LoadBalanceAdapters.ActiveIps(cfg).Count < LoadBalanceAdapters.MinSlots)
+        if (LoadBalanceAdapters.ActiveIps(cfg, LbLiveIps(available)).Count < LoadBalanceAdapters.MinSlots)
         {
             _lbToggleResetByCode = true;
             global::Avalonia.Threading.Dispatcher.UIThread.Post(() => { tog.IsChecked = false; });
@@ -1251,15 +1295,16 @@ private void ClearLoadBalanceAdaptersMode()
             UpdateAdapterBindingMutualExclusivity();
         }
 
+        var lbAvailable = SplitTunnelService.ListUsableAdapters(includeDefault: false);
         if (_main.Cfg.EnableLoadBalanceAdapters
-            && LoadBalanceAdapters.ActiveIps(_main.Cfg).Count < LoadBalanceAdapters.MinSlots)
+            && LoadBalanceAdapters.ActiveIps(_main.Cfg, LbLiveIps(lbAvailable)).Count < LoadBalanceAdapters.MinSlots)
         {
             _main.Cfg.EnableLoadBalanceAdapters = false;
             _main.TriggerRequestConfigSave();
         }
 
-        PruneLbAdapterConfig();
-        RefreshLbAdapterCombos();
+        PruneLbAdapterConfig(lbAvailable);
+        RefreshLbAdapterCombos(lbAvailable);
 
         var lbAdapterTog = this.FindControl<global::Avalonia.Controls.ToggleSwitch>("togLoadBalanceAdapters");
         if (lbAdapterTog != null) lbAdapterTog.IsChecked = _main.Cfg.EnableLoadBalanceAdapters;

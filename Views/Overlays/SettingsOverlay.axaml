@@ -304,29 +304,27 @@
                                                     </Transitions>
                                                 </Border.Transitions>
                                                 <StackPanel Margin="15,15,15,15" Spacing="0">
-                                                    <Grid ColumnDefinitions="*,12,*" Margin="0,0,0,10">
-                                                        <Grid x:Name="rowLbAdapter1" ColumnDefinitions="Auto,*" MinHeight="26">
-                                                            <Border Grid.Column="0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1,1,0,1" CornerRadius="4,0,0,4" Padding="10,0">
-                                                                <TextBlock x:Name="lblLbAdapter1" Text="ADAPTER 01" FontSize="9" FontWeight="Bold" LetterSpacing="1" Foreground="#A0AEC0" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <ComboBox Grid.Column="1" x:Name="cmbLbAdapter1" HorizontalAlignment="Stretch" MinHeight="26" Height="26" FontSize="11" VerticalContentAlignment="Center" PlaceholderText="Select an adapter..." SelectionChanged="cmbLbAdapter_SelectionChanged" Background="#1A1C20" Foreground="#E2E8F0" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="0,4,4,0"/>
-                                                        </Grid>
-                                                        <Grid x:Name="rowLbAdapter2" Grid.Column="2" ColumnDefinitions="Auto,*" MinHeight="26">
-                                                            <Border Grid.Column="0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1,1,0,1" CornerRadius="4,0,0,4" Padding="10,0">
-                                                                <TextBlock x:Name="lblLbAdapter2" Text="ADAPTER 02" FontSize="9" FontWeight="Bold" LetterSpacing="1" Foreground="#A0AEC0" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <ComboBox Grid.Column="1" x:Name="cmbLbAdapter2" HorizontalAlignment="Stretch" MinHeight="26" Height="26" FontSize="11" VerticalContentAlignment="Center" PlaceholderText="Select an adapter..." SelectionChanged="cmbLbAdapter_SelectionChanged" Background="#1A1C20" Foreground="#E2E8F0" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="0,4,4,0"/>
-                                                        </Grid>
+                                                    <Grid x:Name="rowLbAdapter1" ColumnDefinitions="Auto,*" MinHeight="26" Margin="0,0,0,6">
+                                                        <Border Grid.Column="0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1,1,0,1" CornerRadius="4,0,0,4" Padding="10,0">
+                                                            <TextBlock x:Name="lblLbAdapter1" Text="ADAPTER 01" FontSize="9" FontWeight="Bold" LetterSpacing="1" Foreground="#A0AEC0" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ComboBox Grid.Column="1" x:Name="cmbLbAdapter1" HorizontalAlignment="Stretch" MinHeight="26" Height="26" FontSize="11" VerticalContentAlignment="Center" PlaceholderText="Select an adapter..." SelectionChanged="cmbLbAdapter_SelectionChanged" Background="#1A1C20" Foreground="#E2E8F0" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="0,4,4,0"/>
+                                                    </Grid>
+                                                    <Grid x:Name="rowLbAdapter2" ColumnDefinitions="Auto,*" MinHeight="26" Margin="0,0,0,6">
+                                                        <Border Grid.Column="0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1,1,0,1" CornerRadius="4,0,0,4" Padding="10,0">
+                                                            <TextBlock x:Name="lblLbAdapter2" Text="ADAPTER 02" FontSize="9" FontWeight="Bold" LetterSpacing="1" Foreground="#A0AEC0" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ComboBox Grid.Column="1" x:Name="cmbLbAdapter2" HorizontalAlignment="Stretch" MinHeight="26" Height="26" FontSize="11" VerticalContentAlignment="Center" PlaceholderText="Select an adapter..." SelectionChanged="cmbLbAdapter_SelectionChanged" Background="#1A1C20" Foreground="#E2E8F0" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="0,4,4,0"/>
                                                     </Grid>
                                                     <Border x:Name="panLbAdapterRow2" MaxHeight="0" Opacity="0" ClipToBounds="True">
                                                         <Border.Transitions>
                                                             <Transitions>
-                                                                <DoubleTransition Property="MaxHeight" Duration="0:0:0.25" Easing="CubicEaseOut"/>
-                                                                <DoubleTransition Property="Opacity" Duration="0:0:0.25" Easing="CubicEaseOut"/>
+                                                                <DoubleTransition Property="MaxHeight" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+                                                                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
                                                             </Transitions>
                                                         </Border.Transitions>
-                                                        <Grid x:Name="rowLbAdapterRow2" ColumnDefinitions="*,12,*" Margin="0,0,0,10">
-                                                            <Grid x:Name="rowLbAdapter3" ColumnDefinitions="Auto,*,Auto" MinHeight="26" IsVisible="False">
+                                                        <StackPanel>
+                                                            <Grid x:Name="rowLbAdapter3" ColumnDefinitions="Auto,*,Auto" MinHeight="26" IsVisible="False" Margin="0,0,0,6">
                                                                 <Border Grid.Column="0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1,1,0,1" CornerRadius="4,0,0,4" Padding="10,0">
                                                                     <TextBlock x:Name="lblLbAdapter3" Text="ADAPTER 03" FontSize="9" FontWeight="Bold" LetterSpacing="1" Foreground="#A0AEC0" VerticalAlignment="Center"/>
                                                                 </Border>
@@ -335,10 +333,10 @@
                                                                     <Button x:Name="btnLbRemove3" Tag="3" Content="&#x2715;" Click="btnLbAdapterRemove_Click" FontSize="10" Foreground="#A0AEC0" Background="Transparent" BorderThickness="0" MinWidth="0" MinHeight="0" Width="24" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Stretch" Cursor="Hand"/>
                                                                 </Border>
                                                             </Grid>
-                                                            <Grid Grid.Column="2" x:Name="rowLbAdapter4" ColumnDefinitions="Auto,*,Auto" MinHeight="26" IsVisible="False" Opacity="0">
+                                                            <Grid x:Name="rowLbAdapter4" ColumnDefinitions="Auto,*,Auto" MinHeight="26" IsVisible="False" Opacity="0" Margin="0,0,0,10">
                                                                 <Grid.Transitions>
                                                                     <Transitions>
-                                                                        <DoubleTransition Property="Opacity" Duration="0:0:0.25" Easing="CubicEaseOut"/>
+                                                                        <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
                                                                     </Transitions>
                                                                 </Grid.Transitions>
                                                                 <Border Grid.Column="0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1,1,0,1" CornerRadius="4,0,0,4" Padding="10,0">
@@ -349,13 +347,12 @@
                                                                     <Button x:Name="btnLbRemove4" Tag="4" Content="&#x2715;" Click="btnLbAdapterRemove_Click" FontSize="10" Foreground="#A0AEC0" Background="Transparent" BorderThickness="0" MinWidth="0" MinHeight="0" Width="24" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Stretch" Cursor="Hand"/>
                                                                 </Border>
                                                             </Grid>
-                                                        </Grid>
+                                                        </StackPanel>
                                                     </Border>
                                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,2">
                                                         <Button x:Name="btnLbAddAdapter" Content="+ ADD ADAPTER" Click="btnLbAdapterAdd_Click" Classes="optBtn" FontSize="10" FontWeight="Bold" Foreground="#A0AEC0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="4" Padding="9,5" MinWidth="0" MinHeight="0" HorizontalAlignment="Left" Cursor="Hand"/>
                                                         <Button x:Name="btnLbScanAdapters" Content="SCAN ADAPTERS" Click="btnLbScanAdapters_Click" Classes="optBtn" FontSize="10" FontWeight="Bold" Foreground="#A0AEC0" Background="#0A0C0F" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="4" Padding="9,5" MinWidth="0" MinHeight="0" HorizontalAlignment="Left" Cursor="Hand"/>
                                                     </StackPanel>
-                                                    <TextBlock x:Name="lblLbAdapterHint" Text="" FontSize="9" Foreground="#5A6472" TextWrapping="Wrap" IsVisible="False" Margin="0,12,0,0"/>
 
                                                 </StackPanel>
                                             </Border>
